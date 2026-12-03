@@ -14,6 +14,16 @@
   --mark-wash: #FCE4EC;
   --ok: #2E7D4F;
 
+  /* Tangga pink untuk halaman user yang lebih ramai (beranda, navbar).
+     --pink-600 aman untuk teks di atas putih dan --pink-100. */
+  --pink-50: #FFF6F8;
+  --pink-100: #FDE8EE;
+  --pink-200: #F9D0DC;
+  --pink-300: #F4A9BF;
+  --pink-500: #E23E7A;
+  --pink-600: #C42363;
+  --shadow-soft: 0 12px 32px -20px rgba(196, 35, 99, 0.45);
+
   /* Tipografi: satu keluarga, hanya 4 ukuran */
   --font-display: 'Schibsted Grotesk', system-ui, sans-serif;
   --font-body: 'Schibsted Grotesk', system-ui, sans-serif;

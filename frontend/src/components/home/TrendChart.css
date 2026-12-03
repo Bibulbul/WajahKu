@@ -1,0 +1,90 @@
+.trend-chart {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 220px;
+}
+
+.trend-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: visible;
+  touch-action: pan-y;
+}
+
+/* Grid dan sumbu dibuat pudar supaya garis data yang menonjol */
+.trend-grid line {
+  stroke: var(--pink-100);
+  stroke-width: 1;
+}
+
+.trend-grid text,
+.trend-month {
+  fill: var(--ink-soft);
+  font-size: 12px;
+}
+
+.trend-line {
+  fill: none;
+  stroke: var(--pink-500);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.trend-point {
+  fill: var(--paper);
+  stroke: var(--pink-500);
+  stroke-width: 2.5;
+  transition: r 120ms ease-out;
+}
+
+.trend-point.is-last,
+.trend-point.is-active {
+  fill: var(--pink-500);
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+
+.trend-last-label {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.trend-crosshair {
+  stroke: var(--pink-300);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+}
+
+.trend-hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+.trend-tooltip {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 130px;
+  padding: var(--space-2) var(--space-3);
+  background: var(--ink);
+  border-radius: 10px;
+  color: var(--paper);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  pointer-events: none;
+  transform: translate(12px, -50%);
+}
+
+.trend-tooltip.is-left {
+  transform: translate(calc(-100% - 12px), -50%);
+}
+
+.trend-tooltip-month {
+  font-size: 0.75rem;
+  opacity: 0.75;
+}

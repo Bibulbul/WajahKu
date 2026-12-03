@@ -1,0 +1,119 @@
+/* Maskot di tengah, cincin orbit miring, dan gelembung ikon yang melayang pelan */
+.hero-orbit {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+}
+
+.hero-orbit-face {
+  position: absolute;
+  inset: 14%;
+}
+
+.hero-orbit-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.hero-orbit-ring ellipse {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 3;
+  opacity: 0.9;
+}
+
+.hero-orbit-ring.is-back ellipse {
+  opacity: 0.55;
+}
+
+.hero-bubble {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 19%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #fff 0%, var(--pink-100) 75%);
+  box-shadow: var(--shadow-soft), inset 0 -4px 10px rgba(226, 62, 122, 0.12);
+  color: var(--pink-500);
+  animation: bubble-float 5s ease-in-out infinite;
+}
+
+.hero-bubble.is-tube {
+  top: 4%;
+  left: 2%;
+}
+
+.hero-bubble.is-shield {
+  top: 22%;
+  right: -2%;
+  animation-delay: -1.6s;
+}
+
+.hero-bubble.is-heart {
+  bottom: 8%;
+  left: 8%;
+  width: 15%;
+  animation-delay: -3.2s;
+}
+
+@keyframes bubble-float {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.hero-sparkle {
+  position: absolute;
+  color: var(--paper);
+  filter: drop-shadow(0 2px 6px rgba(226, 62, 122, 0.35));
+  animation: sparkle-twinkle 3.2s ease-in-out infinite;
+}
+
+.hero-sparkle.is-a {
+  top: 8%;
+  right: 14%;
+}
+
+.hero-sparkle.is-b {
+  top: 48%;
+  left: -2%;
+  color: var(--pink-300);
+  animation-delay: -1.2s;
+}
+
+.hero-sparkle.is-c {
+  bottom: 14%;
+  right: 6%;
+  animation-delay: -2.2s;
+}
+
+@keyframes sparkle-twinkle {
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8) rotate(20deg);
+  }
+}
+
+.product-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.tip-art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-bubble,
+  .hero-sparkle {
+    animation: none;
+  }
+}
