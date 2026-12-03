@@ -36,6 +36,9 @@ def test_categories():
     assert detect_category('acne spot treatment gel') == 'serum'
     assert detect_category('soothing aloe vera gel') == 'moisturizer'
     assert detect_category('eye cream caffeine') == 'moisturizer'
+    assert detect_category('acne zone elixir') == 'serum'
+    assert detect_category('how does it peel') == 'exfoliant'
+    assert detect_category('peel off mask') == 'mask'
 
 
 def test_excel_semicolon_csv():

@@ -34,10 +34,10 @@ EXCLUDE = re.compile(r'\b(' + '|'.join([
 CATEGORIES = {
     'sunscreen': r'sunscreen|sunblock|sun screen|tabir surya|\bspf\b|\buv\b',
     'cleanser': r'cleans|face wash|facial wash|facial foam|pembersih|sabun (wajah|muka)|micellar|foaming',
-    'exfoliant': r'exfoliat|peeling|scrub|gommage',
+    'exfoliant': r'exfoliat|peel(?![- ]?off)|scrub|gommage',
     'mask': r'mask|masker',
     'toner': r'toner|essence|face mist|facial mist|facial spray',
-    'serum': r'serum|ampoule|ampul|booster|spot|concentrate',
+    'serum': r'serum|ampoule|ampul|booster|spot|concentrate|elixir',
     'moisturizer': r'moisturi[sz]er|pelemba[bp]|cream|krim|\bgel\b|lotion|emulsion',
 }
 BPOM = re.compile(r'N[A-E]\d{11}')
