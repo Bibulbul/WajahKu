@@ -1,59 +1,139 @@
-/* Dashboard admin: angka ringkas, distribusi kondisi, scan terbaru */
-.admin-dashboard h1 {
+/* Dashboard admin: pita ringkasan blush, lalu kondisi kulit dan scan terbaru berdampingan
+   (dipisah garis, bukan kartu), lalu ringkasan katalog di atas surface. */
+
+.dash-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+}
+
+.dash-header h1 {
   font-size: clamp(2.25rem, 4vw, 3rem);
 }
 
-.dash-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-4);
-  margin-top: var(--space-5);
-}
-
-.dash-stat {
-  padding: var(--space-4) var(--space-5);
-  border: 1.5px solid var(--line);
-  border-radius: var(--radius);
-}
-
-.dash-stat dt {
-  font-size: var(--text-sm);
+.dash-lead {
+  margin-top: var(--space-1);
   color: var(--ink-soft);
 }
 
-.dash-stat dd {
-  margin-top: var(--space-1);
-  font-size: 2rem;
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.04em;
+.dash-today {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.dash-panels {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--space-5);
-  margin-top: var(--space-6);
-}
-
-.dash-panel {
-  padding: var(--space-5);
-  border: 1.5px solid var(--line);
-  border-radius: var(--radius);
-}
-
-.dash-panel h2 {
+.admin-dashboard h2 {
   font-size: 1.25rem;
   letter-spacing: -0.02em;
 }
 
-.dash-panel-lead {
+.dash-note {
   margin-top: var(--space-1);
   font-size: var(--text-sm);
   color: var(--ink-soft);
 }
 
-/* Bar horizontal: satu warna (ink), ujung data membulat 4px, jarak antar bar 2px+ */
+/* Ringkasan: satu angka utama di panggung blush, tiga angka pendukung dipisah garis.
+   Pola titik di kanan pita mengulang motif pori dari FaceDots. */
+.dash-overview {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  align-items: end;
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--blush);
+}
+
+.dash-overview::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 220px;
+  background-image: radial-gradient(circle, rgba(0, 0, 0, 0.12) 1.2px, transparent 1.6px);
+  background-size: 12px 12px;
+  mask-image: linear-gradient(to left, #000, transparent);
+  pointer-events: none;
+}
+
+.dash-overview > * {
+  position: relative;
+  z-index: 1;
+}
+
+.dash-overview-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.dash-overview-value {
+  font-size: clamp(3rem, 7vw, 4.5rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-overview-note {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.dash-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dash-figures > div {
+  padding: 0 var(--space-4);
+  border-left: 1.5px solid rgba(0, 0, 0, 0.15);
+}
+
+.dash-figures dt {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.dash-figures dd {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-figures p {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+/* Kondisi kulit dan scan terbaru */
+.dash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  margin-top: var(--space-6);
+}
+
+.dash-conditions {
+  padding-right: var(--space-6);
+}
+
+.dash-recent-wrap {
+  padding-left: var(--space-6);
+  border-left: 1px solid var(--line);
+}
+
+.dash-subhead {
+  margin-top: var(--space-6);
+}
+
 .dash-chart {
   width: 100%;
   margin-top: var(--space-4);
@@ -71,61 +151,102 @@
 }
 
 .dash-chart-cell {
-  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-height: 28px;
 }
 
+/* Warna mark khusus masalah kulit */
 .dash-bar {
   display: block;
   width: max(var(--bar), 4px);
-  max-width: calc(100% - 48px);
+  max-width: calc(100% - 110px);
   height: 14px;
   border-radius: 0 4px 4px 0;
-  background: var(--ink);
+  background: var(--mark);
 }
 
 .dash-chart-value {
   font-size: var(--text-sm);
   font-weight: 600;
-}
-
-/* Hover: bar sedikit lebih terang dan tooltip menunjukkan bagiannya dari total scan */
-.dash-chart tr:hover .dash-bar {
-  background: #2B2B2B;
-}
-
-.dash-tooltip {
-  position: absolute;
-  bottom: calc(100% + 2px);
-  left: 0;
-  z-index: 2;
-  padding: var(--space-1) var(--space-3);
-  border-radius: 8px;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: var(--text-sm);
   white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 150ms ease-out;
+  font-variant-numeric: tabular-nums;
 }
 
-.dash-chart tr:hover .dash-tooltip {
-  opacity: 1;
+.dash-chart-share {
+  font-weight: 400;
+  color: var(--ink-soft);
 }
 
-/* Scan terbaru */
+/* Jenis kulit: satu batang dibagi, celah putih 2px antar bagian */
+.dash-types-bar {
+  display: flex;
+  gap: 2px;
+  height: 20px;
+  margin-top: var(--space-4);
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.dash-types-bar span {
+  min-width: 4px;
+}
+
+.dash-type-kombinasi { background: var(--ink); }
+.dash-type-berminyak { background: var(--ink-soft); }
+.dash-type-kering { background: var(--blush); }
+.dash-type-normal { background: var(--line); }
+
+/* Belum pasti: titik-titik, bukan warna penuh */
+.dash-type-jenis_belum_pasti {
+  background-color: var(--surface);
+  background-image: radial-gradient(circle, var(--ink-soft) 1px, transparent 1.4px);
+  background-size: 6px 6px;
+}
+
+.dash-types-legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.dash-types-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dash-types-legend strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-types-share {
+  color: var(--ink-soft);
+}
+
+.dash-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
 .dash-recent {
   list-style: none;
-  margin-top: var(--space-4);
+  margin-top: var(--space-3);
 }
 
 .dash-recent > li {
   padding: var(--space-3) 0;
   border-top: 1px solid var(--line);
+}
+
+.dash-recent > li:first-child {
+  border-top: 0;
 }
 
 .dash-recent-head {
@@ -136,35 +257,132 @@
   gap: var(--space-2);
 }
 
+.dash-recent-head strong {
+  overflow-wrap: anywhere;
+}
+
 .dash-recent-head time {
   font-size: var(--text-sm);
   color: var(--ink-soft);
+  white-space: nowrap;
 }
 
-.dash-tags {
-  list-style: none;
+.dash-recent-body {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
-  margin-top: var(--space-2);
-}
-
-.dash-tags li {
-  padding: 2px var(--space-2);
-  border-radius: 999px;
-  background: var(--surface);
+  gap: 0 var(--space-3);
+  margin-top: 2px;
   font-size: var(--text-sm);
+  color: var(--ink-soft);
 }
 
-/* Warna mark hanya untuk masalah kulit */
-.dash-tags li.is-issue {
-  background: var(--mark-wash);
+.dash-recent-issues {
   color: var(--mark);
 }
 
+/* Belum ada scan: wajah titik-titik dan penjelasan, tanpa grafik kosong */
 .dash-empty {
-  margin-top: var(--space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin-top: var(--space-6);
+  padding: var(--space-6) 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.dash-empty-face {
+  flex: none;
+  width: 140px;
+}
+
+.dash-empty p {
+  max-width: 56ch;
+  margin-top: var(--space-2);
   color: var(--ink-soft);
+}
+
+/* Katalog */
+.dash-catalog {
+  margin-top: var(--space-6);
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.dash-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.dash-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+.dash-catalog-body {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-6);
+  margin-top: var(--space-3);
+}
+
+.dash-categories {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: var(--space-4) 0;
+}
+
+.dash-categories > div {
+  padding-right: var(--space-3);
+}
+
+.dash-categories dt {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.dash-categories dd {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-checks {
+  list-style: none;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.dash-checks li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.dash-checks strong {
+  min-width: 3ch;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--ok);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-checks li.is-open strong {
+  color: var(--ink);
+}
+
+.dash-checks li.is-open span {
+  color: var(--ink);
 }
 
 /* Memuat dan gagal */
@@ -179,8 +397,8 @@
   background: var(--surface);
 }
 
-.dash-placeholder-row {
-  height: 96px;
+.dash-placeholder-band {
+  height: 148px;
 }
 
 .dash-placeholder-block {
@@ -216,21 +434,59 @@
 }
 
 @media (max-width: 1024px) {
-  .dash-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .dash-overview {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
   }
 
-  .dash-panels {
+  .dash-figures > div:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .dash-grid,
+  .dash-catalog-body {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dash-conditions {
+    padding-right: 0;
+  }
+
+  .dash-recent-wrap {
+    margin-top: var(--space-6);
+    padding-top: var(--space-5);
+    padding-left: 0;
+    border-top: 1px solid var(--line);
+    border-left: 0;
   }
 }
 
 @media (max-width: 640px) {
-  .dash-stat dd {
+  .dash-overview,
+  .dash-catalog {
+    padding: var(--space-5) var(--space-4);
+  }
+
+  .dash-overview::after {
+    width: 120px;
+  }
+
+  .dash-figures dd {
     font-size: 1.5rem;
   }
 
-  .dash-panel {
-    padding: var(--space-4);
+  .dash-figures > div {
+    padding: 0 var(--space-3);
+  }
+
+  .dash-empty {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+  }
+
+  .dash-empty-face {
+    width: 104px;
   }
 }
