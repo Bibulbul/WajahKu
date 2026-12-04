@@ -85,6 +85,11 @@
   opacity: 1;
 }
 
+.field-hint.is-warning {
+  font-weight: 600;
+  color: var(--ink);
+}
+
 /* Error di bawah field. Saat kosong, jarak gap ditarik balik supaya
    live region tetap ada tanpa memakan tempat. */
 .field-error {
@@ -101,8 +106,12 @@
   margin-top: 0;
 }
 
+/* Error dari server: blok supaya tidak terlewat di atas tombol */
 .form-error:not(:empty) {
   margin-bottom: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--mark-wash);
 }
 
 .login-form .form-group input[aria-invalid='true'] {
