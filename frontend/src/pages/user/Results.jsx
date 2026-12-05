@@ -134,7 +134,11 @@ const ProductCard = ({ product }) => {
         <p className="product-reasons is-basic">Perawatan dasar untuk semua jenis kulit.</p>
       )}
       <div className="product-meta">
-        <span className="product-bpom">BPOM {product.bpom_number}</span>
+        {/* bpom_verified 0 = nomor dari data kurasi, belum dicocokkan di cekbpom.pom.go.id */}
+        <span className={`product-bpom${product.bpom_verified ? '' : ' is-unverified'}`}>
+          BPOM {product.bpom_number}
+          {!product.bpom_verified && <span className="product-bpom-status"> · belum dicek</span>}
+        </span>
         {product.review_count > 0 ? (
           <button
             type="button"
@@ -438,10 +442,12 @@ const Results = () => {
 
       {products?.length > 0 && (
         <section className="results-section results-products" aria-labelledby="results-products-title">
-          <h2 id="results-products-title">Produk terdaftar BPOM</h2>
+          <h2 id="results-products-title">Rekomendasi produk</h2>
           <p className="results-section-lead products-note">
             Dipilih dari bahan aktif yang cocok dengan hasil scanmu. Tetap cek komposisi lengkapnya
             dan coba di sebagian kecil kulit dulu sebelum dipakai rutin.
+            {products.some((product) => !product.bpom_verified) &&
+              ' Nomor BPOM bertanda "belum dicek" belum kami cocokkan di cekbpom.pom.go.id, jadi cek dulu sebelum membeli.'}
           </p>
           <ul className="product-list" tabIndex={0} aria-label="Daftar produk, bisa digeser">
             {products.map((product) => (

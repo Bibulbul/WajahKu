@@ -97,6 +97,7 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [activeField, setActiveField] = useState(null);
   const [errorCount, setErrorCount] = useState(0);
+  const [capsLock, setCapsLock] = useState(false);
   const [stacked, setStacked] = useState(() => window.matchMedia(STACKED_QUERY).matches);
 
   const emailRef = useRef(null);
@@ -126,7 +127,9 @@ const Login = () => {
     if (loading) return;
 
     const emailProblem = checkEmail(email);
-    const passwordProblem = password ? '' : 'Isi password-nya dulu ya.';
+    let passwordProblem = password ? '' : 'Isi password-nya dulu ya.';
+    // Sama dengan aturan backend saat daftar
+    if (!isLogin && password && password.length < 6) passwordProblem = 'Password minimal 6 karakter.';
     const usernameProblem = !isLogin && !username.trim() ? 'Isi username-nya dulu ya.' : '';
     setEmailError(emailProblem);
     setPasswordError(passwordProblem);
@@ -144,9 +147,9 @@ const Login = () => {
     try {
       let user;
       if (isLogin) {
-        user = await login(email, password);
+        user = await login(email.trim(), password);
       } else {
-        user = await register(email, password, username);
+        user = await register(email.trim(), password, username.trim());
       }
 
       // Route based on role
@@ -279,8 +282,9 @@ const Login = () => {
                   }}
                   autoComplete={isLogin ? 'current-password' : 'new-password'}
                   aria-invalid={Boolean(passwordError)}
-                  aria-describedby="password-error"
-                  {...fieldProps('password')}
+                  aria-describedby="password-hint password-error"
+                  onKeyUp={(e) => setCapsLock(e.getModifierState('CapsLock'))}
+                  {...fieldProps('password', () => setCapsLock(false))}
                 />
                 <button
                   type="button"
@@ -294,8 +298,12 @@ const Login = () => {
                   {showPassword ? 'Sembunyikan' : 'Lihat'}
                 </button>
               </div>
-              <p className={`field-hint${activeField === 'password' ? ' is-visible' : ''}`}>
-                Tenang, dia menutup mata.
+              {/* Satu tempat untuk petunjuk password, prioritas: Caps Lock, aturan daftar, lalu candaan maskot */}
+              <p
+                id="password-hint"
+                className={`field-hint${activeField === 'password' || !isLogin ? ' is-visible' : ''}${capsLock ? ' is-warning' : ''}`}
+              >
+                {capsLock ? 'Caps Lock sedang aktif.' : isLogin ? 'Tenang, dia menutup mata.' : 'Minimal 6 karakter.'}
               </p>
               <p id="password-error" className="field-error" aria-live="polite">{passwordError}</p>
             </div>

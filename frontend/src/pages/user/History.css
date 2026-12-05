@@ -28,6 +28,100 @@
   padding: var(--space-2) var(--space-6);
 }
 
+.history-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Mode bandingkan */
+.history-compare-bar {
+  position: sticky;
+  top: var(--space-2);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--blush);
+}
+
+.history-compare-bar p {
+  flex: 1 1 220px;
+  font-weight: 600;
+}
+
+.history-row.is-selected {
+  background: var(--surface);
+}
+
+.history-row:has(.history-check:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.history-check {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--ink);
+}
+
+.history-compare-photos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.history-compare-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.history-compare-photos figcaption {
+  display: grid;
+  margin-top: var(--space-2);
+}
+
+.history-compare-diff {
+  display: grid;
+  margin-top: var(--space-4);
+}
+
+.history-compare-diff > div {
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+}
+
+.history-compare-diff dt {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.history-compare-diff dd {
+  font-weight: 600;
+}
+
+.history-compare-diff .is-gone dd {
+  color: var(--ok);
+}
+
+/* Warna mark hanya untuk masalah kulit yang muncul */
+.history-compare-diff .is-added dd {
+  color: var(--mark);
+}
+
+.history-compare-note {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
 /* Kelompok per bulan */
 .history-groups {
   margin-top: var(--space-6);
@@ -173,8 +267,20 @@
     flex-direction: column;
   }
 
+  .history-header-actions {
+    flex-direction: column;
+  }
+
   .history-button {
     width: 100%;
+  }
+
+  .history-compare-bar p {
+    flex-basis: 100%;
+  }
+
+  .history-row {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
   }
 
   .history-row {

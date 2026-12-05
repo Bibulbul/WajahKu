@@ -8,6 +8,7 @@ from routes.auth import auth_bp
 from routes.scan import scan_bp
 from routes.admin import admin_bp
 from routes.products import products_bp
+from routes.dashboard import dashboard_bp
 
 
 def create_app(config_class=Config):
@@ -40,6 +41,7 @@ def create_app(config_class=Config):
     app.register_blueprint(scan_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(products_bp)
+    app.register_blueprint(dashboard_bp)
 
     # Error Handling Global
     @app.errorhandler(404)
@@ -64,6 +66,6 @@ if __name__ == '__main__':
     print("WajahKu.id - Backend API Server (Modular)")
     print("=" * 60)
     print("Server Berjalan di: http://localhost:5000")
-    print("Endpoints API: /api/auth, /api/scans, /api/admin, /api/products")
+    print("Endpoints API: /api/auth, /api/scans, /api/admin, /api/products, /api/dashboard")
     print("=" * 60)
     app.run(debug=app.config['DEBUG'], host='0.0.0.0', port=5000)

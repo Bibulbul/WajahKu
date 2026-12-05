@@ -1,30 +1,36 @@
-/* Navigasi user: putih datar, satu garis di bawah. Di HP menu pindah ke bar bawah
-   supaya tombol scan mudah dijangkau jempol. */
+/* Navigasi user: bilah putih membulat yang mengambang di atas latar pink pucat.
+   Di HP menu pindah ke bar bawah supaya tombol scan mudah dijangkau jempol. */
 .user-layout {
   min-height: 100vh;
-  background: var(--paper);
+  background:
+    radial-gradient(60% 40% at 100% 0%, var(--pink-100) 0%, rgba(253, 232, 238, 0) 70%),
+    var(--pink-50);
 }
 
 html {
-  scroll-padding-top: var(--header-height);
+  scroll-padding-top: calc(var(--header-height) + var(--space-5));
 }
 
 .user-navbar {
   position: sticky;
   top: 0;
   z-index: 100;
-  background: var(--paper);
-  border-bottom: 1px solid var(--line);
+  padding: var(--space-3) var(--gutter) 0;
 }
 
 .navbar-container {
   display: flex;
   align-items: center;
   gap: var(--space-6);
-  max-width: calc(var(--container-width) + 2 * var(--gutter));
+  max-width: var(--container-width);
   height: var(--header-height);
   margin: 0 auto;
-  padding: 0 var(--gutter);
+  padding: 0 var(--space-3) 0 var(--space-5);
+  /* Tanpa backdrop-filter: itu membuat bar bawah HP (position: fixed) ikut terkurung di navbar */
+  background: var(--paper);
+  border: 1px solid var(--pink-100);
+  border-radius: 20px;
+  box-shadow: var(--shadow-soft);
 }
 
 .nav-logo {
@@ -40,7 +46,8 @@ html {
 .nav-link {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
+  gap: var(--space-2);
+  min-height: 44px;
   padding: 0 var(--space-4);
   border-radius: 999px;
   font-weight: 600;
@@ -51,51 +58,162 @@ html {
 
 .nav-link:hover {
   color: var(--ink);
-  background: var(--surface);
+  background: var(--pink-50);
 }
 
 .nav-link.is-active {
-  color: var(--paper);
-  background: var(--ink);
+  color: var(--pink-600);
+  background: var(--pink-100);
 }
 
 .nav-user {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
   min-width: 0;
   margin-left: auto;
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--line);
 }
 
-/* Nama panjang (misalnya username dari email) dipotong, nama lengkap ada di title */
-.nav-username {
-  max-width: 20ch;
+/* Akun */
+.nav-account {
+  position: relative;
+  min-width: 0;
+}
+
+.nav-account-button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: 48px;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  transition: background-color 150ms ease-out;
+}
+
+.nav-account-button:hover,
+.nav-account-button[aria-expanded='true'] {
+  background: var(--pink-50);
+}
+
+.nav-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--pink-100);
+  color: var(--pink-600);
+}
+
+/* Email panjang dipotong, lengkapnya di title */
+.nav-account-label {
+  max-width: 24ch;
   overflow: hidden;
   font-size: var(--text-sm);
-  color: var(--ink-soft);
+  font-weight: 500;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.user-logout {
+.nav-chevron {
   flex: none;
-  min-height: 36px;
-  padding: 0 var(--space-4);
-  background: transparent;
-  border: 1.5px solid var(--ink);
-  border-radius: var(--radius);
+  color: var(--ink-soft);
+  transition: transform 150ms ease-out;
+}
+
+.nav-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.nav-menu {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 10;
+  width: 240px;
+  padding: var(--space-2);
+  background: var(--paper);
+  border: 1px solid var(--pink-100);
+  border-radius: 16px;
+  box-shadow: var(--shadow-raised);
+  animation: nav-menu-in 140ms ease-out both;
+}
+
+@keyframes nav-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.nav-menu-head {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  margin-bottom: var(--space-1);
+  border-bottom: 1px solid var(--line);
+  line-height: 1.35;
+}
+
+.nav-menu-head span {
+  overflow: hidden;
   font-size: var(--text-sm);
+  color: var(--ink-soft);
+  text-overflow: ellipsis;
+}
+
+.nav-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
   font-weight: 600;
+  text-align: left;
+  text-decoration: none;
   transition: background-color 150ms ease-out;
 }
 
-.user-logout:hover {
-  background: var(--surface);
+.nav-menu-item:hover {
+  background: var(--pink-50);
+}
+
+.nav-menu-item.is-danger {
+  color: var(--mark);
+}
+
+/* Tablet: label menu disembunyikan dulu sebelum layout pecah */
+@media (max-width: 1024px) {
+  .navbar-container {
+    gap: var(--space-4);
+  }
+
+  .nav-account-label {
+    max-width: 14ch;
+  }
 }
 
 @media (max-width: 640px) {
   html {
     scroll-padding-bottom: calc(var(--bottom-bar-height) + env(safe-area-inset-bottom));
+  }
+
+  .user-navbar {
+    padding: var(--space-2) var(--gutter) 0;
+  }
+
+  .navbar-container {
+    padding: 0 var(--space-2) 0 var(--space-4);
+    border-radius: 16px;
   }
 
   .nav-links {
@@ -105,26 +223,43 @@ html {
     left: 0;
     z-index: 100;
     align-items: center;
-    height: calc(var(--bottom-bar-height) + env(safe-area-inset-bottom));
+    gap: var(--space-1);
+    height: calc(var(--bottom-bar-height) + 8px + env(safe-area-inset-bottom));
     padding: 0 max(var(--space-3), env(safe-area-inset-right)) env(safe-area-inset-bottom)
       max(var(--space-3), env(safe-area-inset-left));
     background: var(--paper);
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--pink-100);
+    box-shadow: 0 -10px 30px -24px rgba(196, 35, 99, 0.6);
   }
 
   .nav-link {
     flex: 1;
+    flex-direction: column;
     justify-content: center;
-    min-height: 44px;
+    gap: 2px;
+    min-height: 52px;
     padding: 0 var(--space-2);
-    font-size: var(--text-sm);
+    border-radius: 14px;
+    font-size: 0.75rem;
   }
 
-  .nav-username {
+  .nav-user {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .nav-account-label,
+  .nav-chevron {
     display: none;
   }
 
   .user-content {
-    padding-bottom: calc(var(--bottom-bar-height) + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--bottom-bar-height) + 8px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-menu {
+    animation: none;
   }
 }

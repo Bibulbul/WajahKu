@@ -322,6 +322,17 @@
   font-weight: 600;
 }
 
+/* Nomor yang belum dicek: pil bergaris, bukan pil penuh */
+.product-bpom.is-unverified {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+.product-bpom-status {
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
 .product-reviews {
   color: var(--ink-soft);
 }
