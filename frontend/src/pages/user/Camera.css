@@ -305,13 +305,203 @@
   gap: var(--space-7);
 }
 
-.camera-preview img {
-  display: block;
-  width: 100%;
-  max-height: 560px;
-  object-fit: contain;
+/* Tiga foto: depan besar di kiri, dua samping bertumpuk di kanan */
+.preview-shots {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.preview-shot {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
   border-radius: 20px;
   background: var(--surface);
+}
+
+.preview-shot-depan {
+  grid-row: span 2;
+  aspect-ratio: auto;
+}
+
+.preview-shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.preview-shot.is-empty {
+  border: 2px dashed var(--blush);
+  background: var(--paper);
+}
+
+.preview-shot-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-bottom: var(--space-6);
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+/* Label dan tombol di atas foto, dengan gradasi supaya tetap terbaca */
+.preview-shot-bar {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-5) var(--space-3) var(--space-2);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.55) 100%);
+  color: var(--paper);
+}
+
+.is-empty .preview-shot-bar {
+  background: none;
+  color: var(--ink);
+}
+
+.preview-shot-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.preview-shot-actions {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.preview-shot-actions button {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.is-empty .preview-shot-actions button {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.preview-shot-actions button:hover:not(:disabled) {
+  background: var(--blush);
+  color: var(--ink);
+}
+
+.preview-shot-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.preview-shot-actions button:focus-visible,
+.camera-skip:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Penanda langkah foto */
+.step-track {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+}
+
+.step-track-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.step-track-dot {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.step-track-item.is-done .step-track-dot {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.step-track-item.is-current {
+  border-color: var(--ink);
+  background: var(--blush);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.step-track-optional {
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+/* Lewati: aksi ketiga, sengaja tidak setegas tombol */
+.camera-skip {
+  min-height: 52px;
+  padding: 0 var(--space-3);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.video-step {
+  position: absolute;
+  top: var(--space-4);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: var(--space-1) var(--space-3);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.live-instruction {
+  max-width: 52ch;
+  margin-top: calc(-1 * var(--space-2));
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.camera-live .camera-skip {
+  min-height: 44px;
+  margin-top: calc(-1 * var(--space-3));
 }
 
 .preview-face {
@@ -412,8 +602,32 @@
     gap: var(--space-5);
   }
 
-  .camera-preview img {
+  /* Depan selebar penuh, dua samping berdampingan di bawahnya */
+  .preview-shots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+  }
+
+  .preview-shot-depan {
+    grid-column: span 2;
+    grid-row: auto;
+    aspect-ratio: 4 / 5;
     max-height: 60vh;
+  }
+
+  .preview-shot-bar {
+    padding-inline: var(--space-2);
+  }
+
+  .camera-skip {
+    width: 100%;
+    min-height: 48px;
+  }
+
+  .video-hint {
+    max-width: calc(100% - 2 * var(--space-4));
+    white-space: normal;
+    text-align: center;
   }
 
   .preview-face {

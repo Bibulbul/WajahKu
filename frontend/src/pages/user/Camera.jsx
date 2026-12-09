@@ -35,11 +35,61 @@ const LOOK = {
   upload: { wide: { x: -1, y: 0.6 }, stacked: { x: -0.3, y: 1 } },
 };
 
+// Urutan langkah foto. field = nama field multipart di POST /api/upload (routes/scan.py).
+const STEPS = [
+  { key: 'depan', field: 'photo', label: 'Depan' },
+  { key: 'kanan', field: 'photo_right', label: 'Samping kanan' },
+  { key: 'kiri', field: 'photo_left', label: 'Samping kiri' },
+];
+const EMPTY_PHOTOS = { depan: null, kanan: null, kiri: null };
+const sideHint = (side) =>
+  `Putar kepala ke ${side} sekitar 45 sampai 90 derajat. Foto dari dekat sampai pipi memenuhi layar, di tempat terang.`;
+// Maskot ikut "menoleh" di langkah samping
+const TURN = { kanan: { x: -1, y: 0.1 }, kiri: { x: 1, y: 0.1 } };
+
+// Server toh mengecilkan ke 1200 px; kirim maksimal 1600 px supaya total tetap di bawah 16 MB
+const MAX_SIDE = 1600;
+const shrink = async (file) => {
+  const bitmap = await createImageBitmap(file);
+  const scale = MAX_SIDE / Math.max(bitmap.width, bitmap.height);
+  if (scale >= 1) {
+    bitmap.close();
+    return file;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+  return blob ? new File([blob], file.name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }) : file;
+};
+
+// Penanda langkah: Depan, Samping kanan, Samping kiri
+const StepTrack = ({ step, photos }) => (
+  <ol className="step-track" aria-label="Langkah foto">
+    {STEPS.map(({ key, label }, i) => (
+      <li
+        key={key}
+        className={`step-track-item${i === step ? ' is-current' : ''}${photos[key] ? ' is-done' : ''}`}
+        aria-current={i === step ? 'step' : undefined}
+      >
+        <span className="step-track-dot" aria-hidden="true">{photos[key] ? '✓' : i + 1}</span>
+        <span>
+          {label}
+          {i > 0 && <span className="step-track-optional"> · opsional</span>}
+        </span>
+      </li>
+    ))}
+  </ol>
+);
+
 const Camera = () => {
   const [quiz, setQuiz] = useState(readQuiz);
   const [mode, setMode] = useState(() => (readQuiz() ? 'choose' : 'quiz')); // 'quiz', 'choose', 'webcam', 'preview'
-  const [selectedFile, setSelectedFile] = useState(null);
-  const [preview, setPreview] = useState(null);
+  const [photos, setPhotos] = useState(EMPTY_PHOTOS); // { file, url } per langkah, null = belum / dilewati
+  const [step, setStep] = useState(0);
+  const [retake, setRetake] = useState(false); // sedang mengulang satu foto dari pratinjau
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [errorCount, setErrorCount] = useState(0);
@@ -80,6 +130,58 @@ const Camera = () => {
       stopCameraStream();
     };
   }, []);
+
+  // Lepas object URL pratinjau saat halaman ditinggal
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
+  useEffect(() => () => Object.values(photosRef.current).forEach((p) => p && URL.revokeObjectURL(p.url)), []);
+
+  const current = STEPS[step];
+
+  // Ke langkah berikutnya, atau ke pratinjau kalau sudah langkah terakhir / sedang mengulang satu foto
+  const advance = () => {
+    setError('');
+    setHovered(null);
+    if (retake || step === STEPS.length - 1) {
+      stopCameraStream();
+      setRetake(false);
+      setMode('preview');
+      return;
+    }
+    setStep(step + 1);
+    // Kamera tetap menyala supaya pengguna tinggal menoleh lalu memotret lagi
+    if (mode !== 'webcam') setMode('choose');
+  };
+
+  const savePhoto = (key, file) => {
+    setPhotos((prev) => {
+      if (prev[key]) URL.revokeObjectURL(prev[key].url);
+      return { ...prev, [key]: file && { file, url: URL.createObjectURL(file) } };
+    });
+  };
+
+  const keepPhoto = (file) => {
+    savePhoto(current.key, file);
+    advance();
+  };
+
+  const retakePhoto = (index) => {
+    setStep(index);
+    setRetake(true);
+    setError('');
+    setMode('choose');
+  };
+
+  const cancelCamera = () => {
+    stopCameraStream();
+    setError('');
+    if (retake) {
+      setRetake(false);
+      setMode('preview');
+    } else {
+      setMode('choose');
+    }
+  };
 
   // Jalankan webcam
   const startCamera = async (facing = facingMode) => {
@@ -149,14 +251,7 @@ const Camera = () => {
           showError('Foto dari kamera gagal diambil. Coba sekali lagi.');
           return;
         }
-        const file = new File([blob], `scan-${Date.now()}.jpg`, { type: 'image/jpeg' });
-        setSelectedFile(file);
-
-        const dataUrl = canvas.toDataURL('image/jpeg');
-        setPreview(dataUrl);
-
-        stopCameraStream();
-        setMode('preview');
+        keepPhoto(new File([blob], `scan-${current.key}-${Date.now()}.jpg`, { type: 'image/jpeg' }));
       },
       'image/jpeg',
       0.9
@@ -180,30 +275,23 @@ const Camera = () => {
       return;
     }
 
-    setSelectedFile(file);
-    setError('');
-    setHovered(null);
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setPreview(reader.result);
-      setMode('preview');
-    };
-    reader.readAsDataURL(file);
+    keepPhoto(file);
   };
 
   // Kirim ke backend
   const handleUpload = async () => {
-    if (!selectedFile) return;
+    if (!photos.depan) return;
 
     setLoading(true);
     setError('');
 
-    const formData = new FormData();
-    formData.append('photo', selectedFile);
-    if (quiz) formData.append('skin_quiz', JSON.stringify(quiz));
-
     try {
+      const formData = new FormData();
+      for (const { key, field } of STEPS) {
+        if (photos[key]) formData.append(field, await shrink(photos[key].file));
+      }
+      if (quiz) formData.append('skin_quiz', JSON.stringify(quiz));
+
       const { data } = await api.post('/upload', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
@@ -235,8 +323,10 @@ const Camera = () => {
   // Reset pilihan
   const resetAll = () => {
     stopCameraStream();
-    setSelectedFile(null);
-    setPreview(null);
+    Object.values(photos).forEach((p) => p && URL.revokeObjectURL(p.url));
+    setPhotos(EMPTY_PHOTOS);
+    setStep(0);
+    setRetake(false);
     setError('');
     setMode('choose');
   };
@@ -255,7 +345,10 @@ const Camera = () => {
 
   const lookDirection = hovered
     ? LOOK[hovered][stacked ? 'stacked' : 'wide']
-    : { x: stacked ? 0 : -1, y: stacked ? 1 : 0.3 };
+    : step > 0 && mode === 'choose'
+      ? TURN[current.key]
+      : { x: stacked ? 0 : -1, y: stacked ? 1 : 0.3 };
+  const sideCount = Number(!!photos.kanan) + Number(!!photos.kiri);
 
   const errorMessage = (
     <p className="camera-error" aria-live="polite">
@@ -309,11 +402,25 @@ const Camera = () => {
       {mode === 'choose' && (
         <section className="camera-choose">
           <div className="camera-copy">
-            <h1>Ambil foto wajahmu.</h1>
-            <p className="camera-lead">
-              Pakai kamera sekarang atau pilih foto dari galeri. Hasil analisis muncul beberapa
-              detik setelah foto dikirim.
-            </p>
+            {(step > 0 || retake) && <StepTrack step={step} photos={photos} />}
+            {step === 0 ? (
+              <>
+                <h1>{retake ? 'Ulangi foto depan.' : 'Ambil foto wajahmu.'}</h1>
+                <p className="camera-lead">
+                  Mulai dari foto depan. Setelah itu kamu bisa menambah foto samping kanan dan kiri
+                  supaya jerawat di pipi ikut terbaca.
+                </p>
+              </>
+            ) : (
+              <>
+                <h1>{retake ? `Ulangi ${current.label.toLowerCase()}.` : step === 1 ? 'Sekarang samping kanan.' : 'Terakhir, samping kiri.'}</h1>
+                <p className="camera-lead">{sideHint(current.key)}</p>
+                <p className="camera-hint">
+                  Langkah ini opsional. Foto samping membuat pipi dan pelipis terlihat penuh, jadi lebih
+                  banyak jerawat yang terdeteksi.
+                </p>
+              </>
+            )}
 
             <div className="camera-options">
               <button
@@ -332,6 +439,16 @@ const Camera = () => {
               >
                 Unggah foto
               </button>
+              {step > 0 && (
+                <button type="button" className="camera-skip" onClick={retake ? cancelCamera : advance}>
+                  {retake ? 'Kembali ke pratinjau' : 'Lewati'}
+                </button>
+              )}
+              {step === 0 && retake && (
+                <button type="button" className="camera-skip" onClick={cancelCamera}>
+                  Kembali ke pratinjau
+                </button>
+              )}
               <input
                 ref={fileInputRef}
                 type="file"
@@ -343,7 +460,7 @@ const Camera = () => {
               />
             </div>
             <p className="camera-hint">JPG atau PNG, maksimal 5MB.</p>
-            {quiz && (
+            {quiz && step === 0 && !retake && (
               <p className="camera-hint">
                 Jenis kulit diambil dari jawaban kuesionermu.{' '}
                 <button type="button" className="quiz-change" onClick={() => setMode('quiz')}>
@@ -362,8 +479,9 @@ const Camera = () => {
           </div>
 
           <p className="camera-tips">
-            Biar hasilnya akurat: pakai cahaya alami yang merata, lepas makeup dan filter, lalu
-            hadapkan seluruh wajah ke kamera.
+            {step === 0
+              ? 'Biar hasilnya akurat: pakai cahaya alami yang merata, lepas makeup dan filter, lalu hadapkan seluruh wajah ke kamera.'
+              : 'Wajah samping baru terdeteksi kalau lebarnya minimal sepertiga lebar foto. Dekatkan kamera ke pipi.'}
           </p>
         </section>
       )}
@@ -380,16 +498,21 @@ const Camera = () => {
               className={facingMode === 'user' ? 'mirror' : ''}
               aria-label="Tampilan kamera"
             />
-            {/* Panduan posisi wajah: oval dari titik, seperti maskot */}
+            <p className="video-step" aria-live="polite">
+              {current.label} · {step + 1}/{STEPS.length}
+            </p>
+            {/* Panduan posisi wajah: oval dari titik, seperti maskot. Di samping lebih besar: pipi harus memenuhi layar */}
             <svg className="face-guide" viewBox="0 0 100 100" aria-hidden="true">
-              <ellipse cx="50" cy="47" rx="29" ry="39" />
+              {step === 0 ? <ellipse cx="50" cy="47" rx="29" ry="39" /> : <ellipse cx="50" cy="50" rx="40" ry="44" />}
             </svg>
-            <p className="video-hint">Posisikan wajah di dalam oval</p>
+            <p className="video-hint">
+              {step === 0 ? 'Posisikan wajah di dalam oval' : `Toleh ke ${current.key}, pipi memenuhi oval`}
+            </p>
             <canvas ref={canvasRef} hidden />
           </div>
 
           <div className="live-controls">
-            <button type="button" onClick={resetAll} className="btn-secondary live-side">
+            <button type="button" onClick={cancelCamera} className="btn-secondary live-side">
               Batal
             </button>
             <button type="button" onClick={capturePhoto} className="btn-capture" aria-label="Ambil foto">
@@ -400,14 +523,51 @@ const Camera = () => {
             </button>
           </div>
 
+          {step > 0 && (
+            <>
+              <p className="live-instruction">{sideHint(current.key)}</p>
+              {!retake && (
+                <button type="button" className="camera-skip" onClick={advance}>
+                  Lewati {current.label.toLowerCase()}
+                </button>
+              )}
+            </>
+          )}
+
           {errorMessage}
         </section>
       )}
 
-      {/* MODE 3: PRATINJAU */}
-      {mode === 'preview' && preview && (
+      {/* MODE 3: PRATINJAU: tiga foto, masing-masing bisa diulang */}
+      {mode === 'preview' && photos.depan && (
         <section className="camera-preview">
-          <img src={preview} alt="Pratinjau foto wajah yang akan dianalisis" />
+          <ul className="preview-shots" aria-label="Foto yang akan dianalisis">
+            {STEPS.map(({ key, label }, i) => {
+              const photo = photos[key];
+              return (
+                <li key={key} className={`preview-shot preview-shot-${key}${photo ? '' : ' is-empty'}`}>
+                  {photo ? (
+                    <img src={photo.url} alt={`Pratinjau foto ${label.toLowerCase()}`} />
+                  ) : (
+                    <span className="preview-shot-empty">Dilewati</span>
+                  )}
+                  <div className="preview-shot-bar">
+                    <span className="preview-shot-label">{label}</span>
+                    <span className="preview-shot-actions">
+                      <button type="button" disabled={loading} onClick={() => retakePhoto(i)}>
+                        {photo ? 'Ulang' : 'Tambah'}
+                      </button>
+                      {photo && i > 0 && (
+                        <button type="button" disabled={loading} onClick={() => savePhoto(key, null)} aria-label={`Hapus foto ${label.toLowerCase()}`}>
+                          Hapus
+                        </button>
+                      )}
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
 
           <div className="preview-side">
             <div className="preview-face">
@@ -416,13 +576,19 @@ const Camera = () => {
 
             {loading ? (
               <div className="preview-status" role="status">
-                <h1>Menganalisis fotomu…</h1>
+                <h1>Menganalisis {sideCount ? `${sideCount + 1} foto` : 'fotomu'}…</h1>
                 <p>Biasanya hanya beberapa detik. Jangan tutup halaman ini.</p>
               </div>
             ) : (
               <div className="preview-status">
                 <h1>Sudah pas?</h1>
-                <p>Pastikan seluruh wajah terlihat jelas dan tidak buram.</p>
+                <p>
+                  {sideCount === 2
+                    ? 'Tiga foto siap. Pastikan semuanya terang, tidak buram, dan wajah terlihat jelas.'
+                    : sideCount === 1
+                      ? 'Satu foto samping dilewati. Hasil tetap jalan, tapi jerawat di pipi sisi itu bisa terlewat.'
+                      : 'Hanya foto depan. Hasil tetap jalan; tambah foto samping kalau ingin jerawat di pipi lebih terbaca.'}
+                </p>
               </div>
             )}
 
@@ -433,14 +599,18 @@ const Camera = () => {
                 disabled={loading}
                 className="btn-primary camera-option"
               >
-                {loading ? 'Menganalisis…' : 'Analisis foto'}
+                {loading ? 'Menganalisis…' : sideCount ? `Analisis ${sideCount + 1} foto` : 'Analisis foto'}
               </button>
               <button type="button" onClick={resetAll} disabled={loading} className="btn-secondary camera-option">
-                Ganti foto
+                Mulai dari awal
               </button>
             </div>
 
             {errorMessage}
+            {/* Pesan gelap/buram dari server tidak menyebut foto mana */}
+            {error && sideCount > 0 && (
+              <p className="camera-hint">Periksa semua fotomu, lalu ulangi yang gelap, buram, atau terlalu jauh.</p>
+            )}
           </div>
         </section>
       )}

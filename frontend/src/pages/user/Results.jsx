@@ -159,6 +159,51 @@ const ProductCard = ({ product }) => {
   );
 };
 
+// Foto dengan lingkaran jerawat. boxes = [x0, y0, x1, y1, skor] dalam 0..1 terhadap foto itu.
+const AcnePhoto = ({ src, alt, boxes, className = 'results-photo' }) => {
+  const [size, setSize] = useState(null);
+  return (
+    <div className="results-photo-wrap">
+      <img
+        className={className}
+        src={src}
+        alt={alt}
+        onLoad={(e) => setSize([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])}
+      />
+      {/* slice = object-fit: cover, jadi tanda tetap pas walau foto terpotong */}
+      {boxes?.length > 0 && size && (
+        <svg
+          className="acne-marks"
+          viewBox={`0 0 ${size[0]} ${size[1]}`}
+          preserveAspectRatio="xMidYMid slice"
+          aria-hidden="true"
+        >
+          {boxes.map(([x0, y0, x1, y1], i) => (
+            <ellipse
+              key={i}
+              cx={((x0 + x1) / 2) * size[0]}
+              cy={((y0 + y1) / 2) * size[1]}
+              rx={((x1 - x0) / 2) * size[0] + 6}
+              ry={((y1 - y0) / 2) * size[1] + 6}
+            />
+          ))}
+        </svg>
+      )}
+    </div>
+  );
+};
+
+const SIDE_LABEL = { kiri: 'Samping kiri', kanan: 'Samping kanan' };
+
+// Kalimat jumlah jerawat per foto. Tidak dijumlahkan: pipi bisa terlihat di dua foto sekaligus.
+const acneSentence = (photos, severity) => {
+  const counted = photos.filter((photo) => photo.acne);
+  if (!counted.some((photo) => photo.acne.count > 0)) return 'Lokasi jerawat belum bisa ditandai di foto ini.';
+  if (counted.length === 1) return `Sekitar ${counted[0].acne.count} jerawat ditandai di foto, tingkat ${severity}.`;
+  const parts = counted.map(({ acne, where }, i) => `${acne.count}${i === 0 ? ' jerawat' : ''} di ${where}`);
+  return `Ditandai ${formatList.format(parts)}. Tingkat keseluruhan: ${severity}.`;
+};
+
 const shortLabel = (key, condition) => SKIN_TYPES[key] ?? SKIN_ISSUES[key] ?? condition.name;
 
 // Langkah perawatan per kondisi. Lebih dari satu kondisi dipisah per tab
@@ -241,7 +286,7 @@ const Results = () => {
   const [error, setError] = useState('');
   const [stacked, setStacked] = useState(() => window.matchMedia(STACKED_QUERY).matches);
   const [showAcne, setShowAcne] = useState(true);
-  const [photoSize, setPhotoSize] = useState(null);
+  const [activePhoto, setActivePhoto] = useState(0);
 
   // Maskot melirik ke foto: di kiri saat desktop, di atas saat HP
   useEffect(() => {
@@ -323,6 +368,21 @@ const Results = () => {
   const { type, issues, all } = orderConditions(conditions);
   // Tanda dan jumlah jerawat hanya tampil kalau Model B v2 juga menilai ada jerawat
   const acne = conditions.jerawat ? data.acne : null;
+  // Foto depan lalu foto samping (opsional); acne foto samping juga hanya dipakai kalau ada jerawat
+  const photos = [
+    { key: 'depan', label: 'Depan', short: 'Depan', where: 'foto depan', path: scan.photo_path, acne },
+    ...(data.side_photos ?? []).map((side) => ({
+      key: side.side,
+      label: SIDE_LABEL[side.side] ?? side.side,
+      short: side.side === 'kiri' ? 'Kiri' : 'Kanan',
+      where: (SIDE_LABEL[side.side] ?? side.side).toLowerCase(),
+      path: side.photo_path,
+      acne: acne && side.acne,
+    })),
+  ];
+  const shown = photos[activePhoto] ?? photos[0];
+  const acneSeverity = data.acne_severity ?? acne?.severity;
+  const anyAcne = photos.some((photo) => photo.acne?.count > 0);
   const routineGroups = all
     .filter(([key]) => recommendations?.[key]?.length)
     .map(([key, condition]) => ({ key, label: shortLabel(key, condition), steps: recommendations[key] }));
@@ -336,34 +396,33 @@ const Results = () => {
     <div className="results-page">
       <section className="results-summary">
         <div className="results-photo-frame">
-          <div className="results-photo-wrap">
-            <img
-              className="results-photo"
-              src={fileUrl(scan.photo_path)}
-              alt="Foto wajah yang dianalisis"
-              onLoad={(e) => setPhotoSize([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])}
-            />
-            {/* slice = object-fit: cover, jadi tanda tetap pas walau foto terpotong */}
-            {showAcne && acne?.count > 0 && photoSize && (
-              <svg
-                className="acne-marks"
-                viewBox={`0 0 ${photoSize[0]} ${photoSize[1]}`}
-                preserveAspectRatio="xMidYMid slice"
-                aria-hidden="true"
-              >
-                {acne.boxes.map(([x0, y0, x1, y1], i) => (
-                  <ellipse
-                    key={i}
-                    cx={((x0 + x1) / 2) * photoSize[0]}
-                    cy={((y0 + y1) / 2) * photoSize[1]}
-                    rx={((x1 - x0) / 2) * photoSize[0] + 6}
-                    ry={((y1 - y0) / 2) * photoSize[1] + 6}
-                  />
-                ))}
-              </svg>
-            )}
-          </div>
-          {acne?.count > 0 && (
+          <AcnePhoto
+            key={shown.key}
+            src={fileUrl(shown.path)}
+            alt={shown.key === 'depan' ? 'Foto wajah yang dianalisis' : `Foto wajah ${shown.label.toLowerCase()} yang dianalisis`}
+            boxes={showAcne && shown.acne?.count > 0 ? shown.acne.boxes : null}
+          />
+          {photos.length > 1 && (
+            <div className="results-thumbs" role="group" aria-label="Pilih foto">
+              {photos.map((photo, i) => (
+                <button
+                  key={photo.key}
+                  type="button"
+                  className="results-thumb"
+                  aria-pressed={photo === shown}
+                  aria-label={`Foto ${photo.label.toLowerCase()}${photo.acne?.count > 0 ? `, ${photo.acne.count} jerawat` : ''}`}
+                  onClick={() => setActivePhoto(i)}
+                >
+                  <img src={fileUrl(photo.path)} alt="" />
+                  <span className="results-thumb-label">{photo.short}</span>
+                  {photo.acne?.count > 0 && (
+                    <span className="results-thumb-count">{photo.acne.count} jerawat</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+          {anyAcne && (
             <button type="button" className="acne-toggle" onClick={() => setShowAcne(!showAcne)}>
               {showAcne ? 'Sembunyikan tanda jerawat' : 'Tampilkan tanda jerawat'}
             </button>
@@ -409,10 +468,8 @@ const Results = () => {
                 <p>{condition.description}</p>
                 {key === 'jerawat' && acne && (
                   <p className="condition-note">
-                    {acne.count > 0
-                      ? `Sekitar ${acne.count} jerawat ditandai di foto, tingkat ${acne.severity}.`
-                      : 'Lokasi jerawat belum bisa ditandai di foto ini.'}
-                    {SEE_DOCTOR.includes(acne.severity) && ' Jumlahnya cukup banyak, sebaiknya periksakan ke dokter kulit.'}
+                    {acneSentence(photos, acneSeverity)}
+                    {SEE_DOCTOR.includes(acneSeverity) && ' Jumlahnya cukup banyak, sebaiknya periksakan ke dokter kulit.'}
                   </p>
                 )}
               </li>
