@@ -62,7 +62,7 @@ Kebutuhan: Python 3.12+, Node.js 20.19+, dan PostgreSQL.
    npm run dev
    ```
 
-Akun uji (hanya dibuat di mode development): `user@test.com` / `user123` dan `admin@test.com` / `12345678`.
+Akun uji (hanya dibuat di mode development): `user@test.com` / `user123` dan `admin@test.com` / `admin123`.
 
 ## Test
 

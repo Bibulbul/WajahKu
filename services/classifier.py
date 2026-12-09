@@ -4,7 +4,7 @@ import numpy as np
 import onnxruntime as ort
 from PIL import Image
 from database.db import get_db
-from services.face import REGIONS_V2, crop_face, face_regions
+from services.face import REGIONS_V2, check_quality, crop_face, face_regions
 
 SKIN_CONDITIONS = {
     'jerawat': {
@@ -106,7 +106,7 @@ def _logits(session, images):
 
 def predict(image_path):
     """{masalah kulit: probabilitas 0-1}, dari tiap area wajah."""
-    face = crop_face(Image.open(image_path).convert('RGB'))
+    face = check_quality(crop_face(Image.open(image_path).convert('RGB')))
     found = {}
     worst = (1 / (1 + np.exp(-_logits(_issue, face_regions(face, REGIONS_V2))))).max(0)  # skor tertinggi per masalah di antara 7 area
     for label, score, th in zip(ISSUE_LABELS, worst, ISSUE_MIN):
