@@ -3,6 +3,7 @@ import os
 import tempfile
 
 from flask import Flask
+from PIL import Image
 from flask_jwt_extended import JWTManager
 
 from config import Config
@@ -58,6 +59,44 @@ def test_corrupt_upload_rejected_and_removed():
     assert os.listdir(app.config['UPLOAD_FOLDER']) == []
 
 
+def png(color=(128, 128, 128)):
+    buf = io.BytesIO()
+    Image.new('RGB', (300, 300), color).save(buf, 'PNG')
+    buf.seek(0)
+    return buf
+
+
+def upload(client, **files):
+    token = login(client, 'user123').json['token']
+    return client.post('/api/upload', headers={'Authorization': f'Bearer {token}'}, data=files)
+
+
+def test_side_upload_failures_remove_all_photos():
+    auth.failed_logins.clear()
+    app = make_app()
+    client = app.test_client()
+    r = upload(client, photo=(png(), 'depan.png'), photo_left=(io.BytesIO(b'bukan gambar'), 'kiri.jpg'))
+    assert r.status_code == 400, r.json  # foto samping rusak
+    r = upload(client, photo=(png(), 'depan.png'), photo_right=(png(), 'kanan.png'))
+    assert r.status_code == 422, r.json  # foto depan tanpa wajah: foto samping yang sudah tersimpan ikut dihapus
+    assert os.listdir(app.config['UPLOAD_FOLDER']) == []
+
+
+def test_upload_with_side_photos():
+    face, side = os.environ.get('WAJAHKU_TEST_FACE'), os.environ.get('WAJAHKU_TEST_SIDE')
+    if not (face and side):
+        return  # dilewati: isi WAJAHKU_TEST_FACE dan WAJAHKU_TEST_SIDE dengan foto wajah depan dan samping
+    auth.failed_logins.clear()
+    client = make_app().test_client()
+    r = upload(client, photo=(open(face, 'rb'), 'depan.jpg'), photo_left=(open(side, 'rb'), 'kiri.jpg'),
+               photo_right=(open(side, 'rb'), 'kanan.jpg'))
+    assert r.status_code == 201, r.json
+    assert [x['side'] for x in r.json['side_photos']] == ['kiri', 'kanan'] and r.json['acne_severity']
+    token = login(client, 'user123').json['token']
+    d = client.get(f"/api/scans/{r.json['scan_id']}", headers={'Authorization': f'Bearer {token}'}).json
+    assert d['side_photos'] == r.json['side_photos'] and d['acne_severity'] == r.json['acne_severity']
+
+
 def test_extra_products_added_once():
     app = make_app()
     init_db(app)  # jalan kedua kali (restart server): produk tidak boleh dobel
@@ -71,5 +110,5 @@ def test_extra_products_added_once():
 
 if __name__ == '__main__':
     test_login_limit(); test_login_success_resets_count(); test_corrupt_upload_rejected_and_removed()
-    test_extra_products_added_once()
+    test_extra_products_added_once(); test_side_upload_failures_remove_all_photos(); test_upload_with_side_photos()
     print('ok')

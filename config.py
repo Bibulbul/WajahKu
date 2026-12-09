@@ -22,7 +22,7 @@ class Config:
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=24)
 
     UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'uploads')
-    MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5MB max
+    MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # satu kiriman: foto depan + 2 foto samping, masing-masing maks 5 MB
 
     # PostgreSQL. Di server deploy isi DATABASE_URL dari penyedia database (Neon/Supabase/Railway/dll)
     DATABASE = os.environ.get('DATABASE_URL', 'postgresql://postgres:postgres@localhost:5432/wajahku')

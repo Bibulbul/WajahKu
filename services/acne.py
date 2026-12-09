@@ -24,7 +24,7 @@ def detect_acne(img):
     out = _sess.run(None, {_sess.get_inputs()[0].name: x})[0][0]  # (maks deteksi, 6): x0 y0 x1 y1 skor kelas, tanpa NMS lagi
     out = out[out[:, 4] >= _cfg['conf']]
     sx, sy = img.width / s, img.height / s
-    return [(x0 * sx, y0 * sy, x1 * sx, y1 * sy, float(p)) for x0, y0, x1, y1, p, _ in out]
+    return [(float(x0 * sx), float(y0 * sy), float(x1 * sx), float(y1 * sy), float(p)) for x0, y0, x1, y1, p, _ in out]
 
 
 def severity(count):

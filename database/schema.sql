@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS scans (
     FOREIGN KEY (user_id) REFERENCES users(id)
 );
 
+-- Foto samping opsional (9 Des): JSON [{"side": "kiri"/"kanan", "photo_path": ..., "acne": {...}}]. ALTER untuk database yang sudah ada.
+ALTER TABLE scans ADD COLUMN IF NOT EXISTS side_photos TEXT;
+
 CREATE TABLE IF NOT EXISTS products (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,

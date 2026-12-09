@@ -6,7 +6,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
 from PIL import Image
 
 from database.db import get_db
-from services.acne import analyze_acne
+from services.acne import analyze_acne, worst_severity
 from services.classifier import analyze_skin_image, skin_type_from_quiz, SKIN_CONDITIONS
 from services.recommend import recommend_products
 
@@ -26,6 +26,41 @@ def remove_file(path):
         os.remove(path)
 
 
+SIDE_FIELDS = {'photo_left': 'kiri', 'photo_right': 'kanan'}  # foto samping opsional, lihat analyze_acne(side=True)
+
+
+def save_photo(file):
+    """Simpan foto ke folder upload, diperkecil ke maks 1200 px. Return path-nya.
+    ValueError bila file rusak, terpotong, atau bukan gambar walau berakhiran .jpg/.png."""
+    ext = file.filename.rsplit('.', 1)[1].lower()
+    upload_folder = current_app.config['UPLOAD_FOLDER']
+    os.makedirs(upload_folder, exist_ok=True)
+    path = os.path.join(upload_folder, f"{uuid.uuid4()}.{ext}")
+    try:
+        file.save(path)
+    except Exception:
+        remove_file(path)
+        raise
+    try:
+        img = Image.open(path)
+        img.thumbnail((1200, 1200), Image.Resampling.LANCZOS)
+        img.save(path, optimize=True, quality=85)
+    except Exception as e:
+        remove_file(path)
+        current_app.logger.warning(f"Foto tidak bisa dibaca: {e}")
+        raise ValueError('File foto rusak atau bukan gambar. Gunakan foto JPG atau PNG') from e
+    return path
+
+
+def relative(path):
+    return f"static/uploads/{os.path.basename(path)}"
+
+
+def acne_severity(acne, side_photos):
+    """Tingkat keparahan jerawat terparah dari foto depan dan foto samping."""
+    return worst_severity([acne, *(s['acne'] for s in side_photos)]) if acne else None
+
+
 @scan_bp.route('/upload', methods=['POST'])
 @jwt_required()
 def upload():
@@ -38,7 +73,11 @@ def upload():
     if not file or file.filename == '':
         return jsonify({'error': 'Tidak ada file yang dipilih'}), 400
 
-    if not allowed_file(file.filename):
+    # Foto samping kiri/kanan opsional: field kosong atau tidak dikirim = dilewati
+    side_names = [k for k in SIDE_FIELDS if k in request.files and request.files[k].filename]
+    sides = [request.files[k] for k in side_names]
+
+    if not all(allowed_file(f.filename) for f in [file, *sides]):
         return jsonify({'error': 'Format file tidak didukung. Gunakan JPG, JPEG, atau PNG'}), 400
 
     # Jawaban kuesioner jenis kulit, mis. "[1,0,2,0]". Tidak ada = jenis kulit tidak ditampilkan.
@@ -48,63 +87,58 @@ def upload():
     except ValueError:  # termasuk JSON rusak
         return jsonify({'error': 'Jawaban kuesioner jenis kulit tidak valid'}), 400
 
-    ext = file.filename.rsplit('.', 1)[1].lower()
-    filename = f"{uuid.uuid4()}.{ext}"
-    upload_folder = current_app.config['UPLOAD_FOLDER']
-    os.makedirs(upload_folder, exist_ok=True)
-    filepath = os.path.join(upload_folder, filename)
+    paths = []  # foto yang sudah tersimpan; semuanya dihapus bila langkah mana pun gagal
+
+    def fail(message, status):
+        for p in paths:
+            remove_file(p)
+        return jsonify({'error': message}), status
 
     try:
-        file.save(filepath)
-    except Exception as e:
-        remove_file(filepath)
-        current_app.logger.error(f"Gagal menyimpan file foto: {e}")
-        return jsonify({'error': 'Gagal menyimpan file foto'}), 500
-
-    try:
-        img = Image.open(filepath)
-        img.thumbnail((1200, 1200), Image.Resampling.LANCZOS)
-        img.save(filepath, optimize=True, quality=85)
-    except Exception as e:  # file rusak, terpotong, atau bukan gambar walau berakhiran .jpg/.png
-        remove_file(filepath)
-        current_app.logger.warning(f"Foto tidak bisa dibaca: {e}")
-        return jsonify({'error': 'File foto rusak atau bukan gambar. Gunakan foto JPG atau PNG'}), 400
-
-    try:
-        conditions, recommendations = analyze_skin_image(filepath, skin_type)
-        acne = analyze_acne(filepath)
+        for f in [file, *sides]:
+            paths.append(save_photo(f))
     except ValueError as e:
-        remove_file(filepath)
-        return jsonify({'error': str(e)}), 422
+        return fail(str(e), 400)
     except Exception as e:
-        remove_file(filepath)
-        current_app.logger.error(f"Gagal menjalankan analisis: {e}")
-        return jsonify({'error': 'Gagal menjalankan analisis kulit'}), 500
+        current_app.logger.error(f"Gagal menyimpan file foto: {e}")
+        return fail('Gagal menyimpan file foto', 500)
 
-    relative_path = f"static/uploads/{filename}"
+    filepath, side_paths = paths[0], paths[1:]
+    try:
+        conditions, recommendations = analyze_skin_image(filepath, skin_type, side_paths)
+        acne = analyze_acne(filepath)
+        side_photos = [{'side': SIDE_FIELDS[k], 'photo_path': relative(p), 'acne': analyze_acne(p, side=True)}
+                       for k, p in zip(side_names, side_paths)]
+    except ValueError as e:
+        return fail(str(e), 422)
+    except Exception as e:
+        current_app.logger.error(f"Gagal menjalankan analisis: {e}")
+        return fail('Gagal menjalankan analisis kulit', 500)
+
+    relative_path = relative(filepath)
 
     conn = None
     try:
         conn = get_db()
         cursor = conn.cursor()
         cursor.execute(
-            """INSERT INTO scans (user_id, photo_path, conditions_detected, confidence_scores, recommendations, acne)
-               VALUES (%s, %s, %s, %s, %s, %s) RETURNING id""",
+            """INSERT INTO scans (user_id, photo_path, conditions_detected, confidence_scores, recommendations, acne, side_photos)
+               VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
             (
                 user_id,
                 relative_path,
                 json.dumps(list(conditions.keys())),
                 json.dumps({k: v['confidence'] for k, v in conditions.items()}),
                 json.dumps(recommendations),
-                json.dumps(acne)
+                json.dumps(acne),
+                json.dumps(side_photos) if side_photos else None
             )
         )
         scan_id = cursor.fetchone()['id']
         conn.commit()
     except Exception as e:
-        remove_file(filepath)
         current_app.logger.error(f"Gagal menyimpan hasil scan ke database: {e}")
-        return jsonify({'error': 'Gagal menyimpan hasil analisis'}), 500
+        return fail('Gagal menyimpan hasil analisis', 500)
     finally:
         if conn:
             conn.close()
@@ -114,7 +148,9 @@ def upload():
         'conditions': conditions,
         'recommendations': recommendations,
         'acne': acne,
-        'photo_path': relative_path
+        'photo_path': relative_path,
+        'side_photos': side_photos,
+        'acne_severity': acne_severity(acne, side_photos)
     }), 201
 
 
@@ -172,11 +208,15 @@ def get_scan(scan_id):
         if conn:
             conn.close()
 
+    acne = json.loads(scan['acne']) if scan['acne'] else None
+    side_photos = json.loads(scan['side_photos']) if scan['side_photos'] else []
     return jsonify({
         'scan': dict(scan),
         'conditions': conditions,
         'recommendations': recommendations,
-        'acne': json.loads(scan['acne']) if scan['acne'] else None,
+        'acne': acne,
+        'side_photos': side_photos,
+        'acne_severity': acne_severity(acne, side_photos),
         'products': products
     }), 200
 
