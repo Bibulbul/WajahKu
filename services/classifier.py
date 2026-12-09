@@ -4,7 +4,7 @@ import numpy as np
 import onnxruntime as ort
 from PIL import Image
 from database.db import get_db
-from services.face import REGIONS_V2, check_quality, crop_face, face_regions
+from services.face import REGIONS_V2, check_quality, crop_face, face_regions, side_cheek
 
 SKIN_CONDITIONS = {
     'jerawat': {
@@ -104,20 +104,32 @@ def _logits(session, images):
     return session.run(None, {'pixel_values': x})[0]
 
 
-def predict(image_path):
-    """{masalah kulit: probabilitas 0-1}, dari tiap area wajah."""
+def predict(image_path, side_paths=()):
+    """{masalah kulit: probabilitas 0-1}, dari tiap area wajah.
+    side_paths: foto samping (opsional), pipinya ikut dinilai kecuali untuk kantung mata.
+    ponytail: ambang dikalibrasi untuk maks 7 area foto depan; tiap pipi tambahan sedikit menaikkan peluang salah deteksi."""
     face = check_quality(crop_face(Image.open(image_path).convert('RGB')))
+    cheeks = []
+    for p in side_paths:
+        side, cheek = side_cheek(Image.open(p).convert('RGB'))
+        check_quality(side)
+        cheeks.append(cheek)
     found = {}
-    worst = (1 / (1 + np.exp(-_logits(_issue, face_regions(face, REGIONS_V2))))).max(0)  # skor tertinggi per masalah di antara 7 area
+    p = 1 / (1 + np.exp(-_logits(_issue, face_regions(face, REGIONS_V2) + cheeks)))
+    worst = p[:len(REGIONS_V2)].max(0)  # skor tertinggi per masalah di antara 7 area foto depan
+    if cheeks:
+        side_worst = p[len(REGIONS_V2):].max(0)
+        side_worst[ISSUE_LABELS.index('kantung_mata')] = 0  # bawah mata tidak ada di area pipi
+        worst = np.maximum(worst, side_worst)
     for label, score, th in zip(ISSUE_LABELS, worst, ISSUE_MIN):
         if score >= th:
             found[label] = float(score)
     return found
 
 
-def analyze_skin_image(image_path, skin_type=None):
-    """skin_type dari skin_type_from_quiz; confidence-nya None karena bukan tebakan model."""
-    found = {**({skin_type: None} if skin_type else {}), **predict(image_path)}
+def analyze_skin_image(image_path, skin_type=None, side_paths=()):
+    """skin_type dari skin_type_from_quiz; confidence-nya None karena bukan tebakan model. side_paths: lihat predict."""
+    found = {**({skin_type: None} if skin_type else {}), **predict(image_path, side_paths)}
     results = {c: {**SKIN_CONDITIONS[c], 'confidence': None if p is None else round(p * 100)} for c, p in found.items()}
 
     conn = get_db()

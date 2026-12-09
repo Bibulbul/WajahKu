@@ -38,6 +38,43 @@ def crop_face(img):
     return img.crop(face_box(img))
 
 
+_profile = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_profileface.xml')
+
+
+def side_box(img):
+    """Kotak (x0, y0, x1, y1) wajah samping terbesar dan apakah wajah menghadap ke kanan foto.
+    Detektor OpenCV hanya mengenali wajah yang menghadap ke kiri foto, jadi versi cerminnya ikut dicek.
+    Wajah minimal 30% lebar foto: foto samping diambil dari dekat.
+    ponytail: Haar profile rapuh (dikalibrasi dari 2 foto); ganti detektor landmark bila banyak penolakan."""
+    s = 400 / img.width
+    g = cv2.resize(np.asarray(img.convert('L')), None, fx=s, fy=s)
+    found = []
+    for flip in (False, True):
+        for x, y, w, h in _profile.detectMultiScale(np.ascontiguousarray(g[:, ::-1]) if flip else g, 1.05, 3, minSize=(120, 120)):
+            x0 = g.shape[1] - x - w if flip else x
+            found.append((w * h, flip, (round(x0 / s), round(y / s), round((x0 + w) / s), round((y + h) / s))))
+    if not found:
+        raise ValueError('Wajah samping tidak terdeteksi. Foto dari dekat dengan pipi terlihat jelas dan pencahayaan cukup.')
+    _, flip, box = max(found)
+    return box, flip
+
+
+# Area pipi di kotak wajah samping yang menghadap ke kiri foto (dicerminkan bila menghadap ke kanan):
+# di bawah mata sampai sejajar sudut bibir, di depan telinga. Dikira-kira dari 2 foto contoh (9 Des).
+SIDE_CHEEK = (.35, .45, .8, .85)
+
+
+def side_cheek(img):
+    """(crop wajah samping, crop pipi) dari foto samping PIL."""
+    box, flip = side_box(img)
+    face = img.crop(box)
+    a, b, c, d = SIDE_CHEEK
+    if flip:
+        a, c = 1 - c, 1 - a
+    W, H = face.size
+    return face, face.crop((int(a * W), int(b * H), int(c * W), int(d * H)))
+
+
 # Area wajah (proporsi kotak hasil crop_face): dahi, hidung, pipi kiri, pipi kanan, dagu.
 # Model masalah kulit dilatih dengan foto close-up, jadi wajah dinilai per area lalu digabung.
 REGIONS = [(.2, .05, .8, .3), (.35, .35, .65, .65), (.08, .45, .42, .8), (.58, .45, .92, .8), (.3, .78, .7, 1)]

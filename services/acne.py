@@ -5,7 +5,7 @@ import numpy as np
 import onnxruntime as ort
 from PIL import Image
 
-from services.face import face_box
+from services.face import face_box, side_box
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _cfg = json.load(open(os.path.join(ROOT, 'models', 'acne_yolo.json')))
@@ -31,14 +31,21 @@ def severity(count):
     return next((name for limit, name in SEVERITY if count <= limit), 'sangat berat')
 
 
-def analyze_acne(image_path):
+def worst_severity(results):
+    """Tingkat terparah dari beberapa hasil analyze_acne (foto depan + samping)."""
+    order = [name for _, name in SEVERITY] + ['sangat berat']
+    return max((r['severity'] for r in results), key=order.index)
+
+
+def analyze_acne(image_path, side=False):
     """{'count', 'severity', 'boxes': [[x0, y0, x1, y1, skor]]}, koordinat 0-1 terhadap seluruh foto (siap digambar di atas <img>).
+    side=True untuk foto samping: satu foto = separuh wajah, jadi tingkat keparahan memakai batas Hayashi asli.
     ValueError bila wajah tidak terdeteksi, sama seperti crop_face."""
     img = Image.open(image_path).convert('RGB')
-    fx, fy, fx1, fy1 = face_box(img)
+    fx, fy, fx1, fy1 = side_box(img)[0] if side else face_box(img)
     boxes = detect_acne(img.crop((fx, fy, fx1, fy1)))
     W, H = img.size
-    return {'count': len(boxes), 'severity': severity(len(boxes)),
+    return {'count': len(boxes), 'severity': severity(len(boxes) * 2 if side else len(boxes)),
             'boxes': [[round((x0 + fx) / W, 4), round((y0 + fy) / H, 4), round((x1 + fx) / W, 4), round((y1 + fy) / H, 4), round(p, 2)]
                       for x0, y0, x1, y1, p in boxes]}
 

@@ -1,10 +1,11 @@
 import os
 
 from PIL import Image
-from services.acne import analyze_acne, detect_acne, severity
-from services.face import crop_face
+from services.acne import analyze_acne, detect_acne, severity, worst_severity
+from services.face import crop_face, side_box
 
 FACE = os.environ.get('WAJAHKU_TEST_FACE', 'static/uploads/35815aad-fec2-4f7c-9861-bea675f4dea2.jpg')
+SIDE = os.environ.get('WAJAHKU_TEST_SIDE', '')  # foto wajah dari samping (opsional)
 
 
 def test_severity():
@@ -28,8 +29,30 @@ def test_analyze_acne_relative_boxes():
     assert all(0 <= x0 < x1 <= 1.001 and 0 <= y0 < y1 <= 1.001 for x0, y0, x1, y1, _ in r['boxes']), r
 
 
+def test_worst_severity():
+    assert worst_severity([{'severity': 'ringan'}, {'severity': 'berat'}, {'severity': 'tidak ada'}]) == 'berat'
+    assert worst_severity([{'severity': 'sangat berat'}, {'severity': 'sedang'}]) == 'sangat berat'
+
+
+def test_side_box_needs_face():
+    try:
+        side_box(Image.new('RGB', (600, 800), 'gray'))
+    except ValueError:
+        return
+    raise AssertionError('harus menolak foto tanpa wajah samping')
+
+
+def test_analyze_acne_side():
+    if not SIDE:
+        return  # dilewati: isi WAJAHKU_TEST_SIDE dengan path foto wajah dari samping
+    r = analyze_acne(SIDE, side=True)  # separuh wajah: batas Hayashi asli (0-5 ringan, 6-20 sedang, ...)
+    assert r['count'] == len(r['boxes']) and r['severity'] == severity(r['count'] * 2)
+    assert all(0 <= x0 < x1 <= 1.001 and 0 <= y0 < y1 <= 1.001 for x0, y0, x1, y1, _ in r['boxes']), r
+
+
 if __name__ == '__main__':
-    test_severity(); test_plain_image_has_no_acne()
+    test_severity(); test_plain_image_has_no_acne(); test_worst_severity(); test_side_box_needs_face()
+    test_analyze_acne_side()
     if os.path.exists(FACE):
         test_boxes_inside_face(); test_analyze_acne_relative_boxes()
     else:
