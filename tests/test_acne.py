@@ -34,12 +34,9 @@ def test_worst_severity():
     assert worst_severity([{'severity': 'sangat berat'}, {'severity': 'sedang'}]) == 'sangat berat'
 
 
-def test_side_box_needs_face():
-    try:
-        side_box(Image.new('RGB', (600, 800), 'gray'))
-    except ValueError:
-        return
-    raise AssertionError('harus menolak foto tanpa wajah samping')
+def test_side_box_without_profile_uses_whole_photo():
+    # close-up pipi (dahi/dagu terpotong) tidak punya siluet: seluruh foto dipakai, arah hadap tidak diketahui
+    assert side_box(Image.new('RGB', (600, 800), (200, 140, 110))) == ((0, 0, 600, 800), None)
 
 
 def test_analyze_acne_side():
@@ -51,7 +48,7 @@ def test_analyze_acne_side():
 
 
 if __name__ == '__main__':
-    test_severity(); test_plain_image_has_no_acne(); test_worst_severity(); test_side_box_needs_face()
+    test_severity(); test_plain_image_has_no_acne(); test_worst_severity(); test_side_box_without_profile_uses_whole_photo()
     test_analyze_acne_side()
     if os.path.exists(FACE):
         test_boxes_inside_face(); test_analyze_acne_relative_boxes()

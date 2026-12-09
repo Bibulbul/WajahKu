@@ -42,10 +42,13 @@ _profile = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_profilefac
 
 
 def side_box(img):
-    """Kotak (x0, y0, x1, y1) wajah samping terbesar dan apakah wajah menghadap ke kanan foto.
-    Detektor OpenCV hanya mengenali wajah yang menghadap ke kiri foto, jadi versi cerminnya ikut dicek.
-    Wajah minimal 30% lebar foto: foto samping diambil dari dekat.
-    ponytail: Haar profile rapuh (dikalibrasi dari 2 foto); ganti detektor landmark bila banyak penolakan."""
+    """Kotak (x0, y0, x1, y1) wajah samping terbesar dan arah hadapnya: False = ke kiri foto, True = ke kanan,
+    None = siluet tidak ditemukan, seluruh foto dipakai. Detektor OpenCV hanya mengenali wajah yang menghadap ke kiri
+    foto, jadi versi cerminnya ikut dicek. Wajah minimal 30% lebar foto: foto samping diambil dari dekat.
+    Foto samping tidak ditolak di sini: detektor siluet gagal di close-up (dahi/dagu terpotong) dan cek warna kulit
+    gagal di cahaya kebiruan (9 Des: 20% variasi foto wajah ditolak, kaos putih/kayu tetap lolos). Foto depan sudah
+    wajib lolos deteksi wajah; penjaga foto samping hanya check_quality.
+    ponytail: foto samping yang bukan wajah tetap dianalisis (hasil sisi itu ngawur); detektor landmark bila perlu."""
     s = 400 / img.width
     g = cv2.resize(np.asarray(img.convert('L')), None, fx=s, fy=s)
     found = []
@@ -54,7 +57,7 @@ def side_box(img):
             x0 = g.shape[1] - x - w if flip else x
             found.append((w * h, flip, (round(x0 / s), round(y / s), round((x0 + w) / s), round((y + h) / s))))
     if not found:
-        raise ValueError('Wajah samping tidak terdeteksi. Foto dari dekat dengan pipi terlihat jelas dan pencahayaan cukup.')
+        return (0, 0, img.width, img.height), None
     _, flip, box = max(found)
     return box, flip
 
@@ -62,13 +65,14 @@ def side_box(img):
 # Area pipi di kotak wajah samping yang menghadap ke kiri foto (dicerminkan bila menghadap ke kanan):
 # di bawah mata sampai sejajar sudut bibir, di depan telinga. Dikira-kira dari 2 foto contoh (9 Des).
 SIDE_CHEEK = (.35, .45, .8, .85)
+CLOSE_CHEEK = (.2, .2, .8, .8)  # tanpa siluet: arah hadap tidak diketahui, ambil bagian tengah foto
 
 
 def side_cheek(img):
     """(crop wajah samping, crop pipi) dari foto samping PIL."""
     box, flip = side_box(img)
     face = img.crop(box)
-    a, b, c, d = SIDE_CHEEK
+    a, b, c, d = CLOSE_CHEEK if flip is None else SIDE_CHEEK
     if flip:
         a, c = 1 - c, 1 - a
     W, H = face.size
